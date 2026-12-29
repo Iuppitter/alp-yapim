@@ -34,6 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
     return {
         title: project.title,
+        alternates: { canonical: `/project/${slug}` },
         description: project.description?.substring(0, 160) || "Alp Yapım profesyonel görüntüleme projesi detayları.",
         openGraph: {
             title: `${project.title} | ALP YAPIM`,

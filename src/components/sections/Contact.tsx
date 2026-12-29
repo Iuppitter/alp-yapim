@@ -119,6 +119,7 @@ export function Contact({ settings }: ContactProps) {
                                         required
                                         value={formData.name}
                                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                        maxLength={100}
                                         placeholder="Adınız Soyadınız"
                                         className="w-full bg-transparent border border-border px-4 py-3.5 text-sm text-foreground placeholder:text-muted/50 focus:outline-none focus:border-foreground/50 transition-colors duration-300"
                                     />
@@ -132,6 +133,7 @@ export function Contact({ settings }: ContactProps) {
                                         required
                                         value={formData.email}
                                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                        maxLength={254}
                                         placeholder="ornek@email.com"
                                         className="w-full bg-transparent border border-border px-4 py-3.5 text-sm text-foreground placeholder:text-muted/50 focus:outline-none focus:border-foreground/50 transition-colors duration-300"
                                     />
@@ -146,6 +148,7 @@ export function Contact({ settings }: ContactProps) {
                                     type="text"
                                     value={formData.subject}
                                     onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                                    maxLength={200}
                                     placeholder="Proje turu ve kapsamı"
                                     className="w-full bg-transparent border border-border px-4 py-3.5 text-sm text-foreground placeholder:text-muted/50 focus:outline-none focus:border-foreground/50 transition-colors duration-300"
                                 />
@@ -160,6 +163,7 @@ export function Contact({ settings }: ContactProps) {
                                     required
                                     value={formData.message}
                                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                                    maxLength={5000}
                                     placeholder="Projeniz hakkinda kısa bilgi verin..."
                                     className="w-full bg-transparent border border-border px-4 py-3.5 text-sm text-foreground placeholder:text-muted/50 focus:outline-none focus:border-foreground/50 transition-colors duration-300 resize-none"
                                 />
@@ -182,7 +186,7 @@ export function Contact({ settings }: ContactProps) {
                             </button>
 
                             {status === "error" && (
-                                <p className="text-sm font-semibold text-red-500 uppercase tracking-widest mt-2">Mesaj gönderilirken hata oluştu. Lütfen tekrar deneyin.</p>
+                                <p className="text-sm font-semibold text-red-500 mt-2">Mesaj gönderilemedi. Lütfen {settings?.email || "info@alp-yapim.com"} adresine yazın.</p>
                             )}
                         </form>
                     </div>

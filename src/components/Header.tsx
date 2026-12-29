@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-html-link-for-pages -- next/link does not scroll again when the address already ends with the same #section */
 "use client";
 
 import { useState, useEffect } from "react";
@@ -6,9 +7,9 @@ import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 
 const navLinks = [
-    { href: "#hizmetler", label: "Hizmetler" },
-    { href: "#projeler", label: "Projeler" },
-    { href: "#iletisim", label: "İletişim" },
+    { href: "/#hizmetler", label: "Hizmetler" },
+    { href: "/#projeler", label: "Projeler" },
+    { href: "/#iletisim", label: "İletişim" },
 ];
 
 export function Header() {
