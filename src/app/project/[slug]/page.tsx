@@ -1,4 +1,5 @@
-import { client, HOME_PROJECTS_QUERY } from "@/lib/sanity";
+import { client, getImageSize, HOME_PROJECTS_QUERY, PARTNERS_QUERY } from "@/lib/sanity";
+import { findPartnerByName } from "@/lib/partnerMatch";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { urlFor } from "@/lib/sanity";
@@ -17,6 +18,7 @@ const PROJECT_DETAIL_QUERY = `*[_type == "project" && slug.current == $slug][0] 
     "category": category->title,
     gallery,
     client,
+    "partner": partner->{ title, logo },
     scope,
     location,
     date,
@@ -28,6 +30,25 @@ interface ProjectSummary {
     slug: string;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     coverImage?: any;
+}
+
+interface Partner {
+    title: string;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    logo?: any;
+}
+
+// Ana sayfadaki formu, konusu bu projeyle dolu olarak açar.
+function QuoteLink({ project }: { project: string }) {
+    return (
+        <a
+            href={`/?proje=${encodeURIComponent(project)}#iletisim`}
+            className="group inline-flex items-center justify-center gap-3 w-full md:w-auto flex-shrink-0 bg-foreground text-background px-8 py-4 text-xs md:text-sm font-semibold tracking-[0.15em] uppercase"
+        >
+            Teklif Al
+            <span aria-hidden="true" className="group-hover:translate-x-1.5 transition-transform duration-300 ease-out">&rarr;</span>
+        </a>
+    );
 }
 
 function buildDescription(project: { title: string; description?: string; gallery?: unknown[] }) {
@@ -66,12 +87,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ProjectDetail({ params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params;
-    const [project, projects] = await Promise.all([
+    const [project, projects, partners] = await Promise.all([
         client.fetch(PROJECT_DETAIL_QUERY, { slug }),
         client.fetch<ProjectSummary[]>(HOME_PROJECTS_QUERY),
+        client.fetch<Partner[]>(PARTNERS_QUERY),
     ]);
 
     if (!project) notFound();
+
+    const partner: Partner | undefined = project.partner ?? findPartnerByName(project.title, partners);
 
     // Ana sayfadaki sırayla bir sonraki proje; sondan sonra başa döner.
     const index = projects.findIndex((p) => p.slug === slug);
@@ -98,9 +122,19 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
                         &larr; PORTFOLYOYA GERİ DÖN
                     </Link>
 
-                    <h1 className="font-heading text-4xl md:text-6xl lg:text-7xl uppercase tracking-normal mb-8">
-                        {project.title}
-                    </h1>
+                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 mb-8">
+                        <h1 className="font-heading text-4xl md:text-6xl lg:text-7xl uppercase tracking-normal">
+                            {project.title}
+                        </h1>
+                        {partner?.logo && (
+                            <img
+                                src={urlFor(partner.logo).width(480).format("webp").url()}
+                                alt={`${partner.title} logosu`}
+                                {...getImageSize(partner.logo)}
+                                className="h-14 md:h-20 w-auto max-w-48 md:max-w-64 object-contain object-left md:object-right flex-shrink-0"
+                            />
+                        )}
+                    </div>
 
                     {project.description && (
                         <p className="max-w-2xl text-sm md:text-base leading-relaxed text-foreground/80 mb-10 whitespace-pre-line">
@@ -108,8 +142,8 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
                         </p>
                     )}
 
-                    {facts.length > 0 && (
-                        <dl className="flex flex-wrap gap-x-12 gap-y-6 border-t border-border pt-6">
+                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-8 border-t border-border pt-6">
+                        <dl className="flex flex-wrap gap-x-12 gap-y-6">
                             {facts.map((fact) => (
                                 <div key={fact.label}>
                                     <dt className="text-[10px] tracking-[0.2em] uppercase text-muted mb-1">{fact.label}</dt>
@@ -117,7 +151,8 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
                                 </div>
                             ))}
                         </dl>
-                    )}
+                        <QuoteLink project={project.title} />
+                    </div>
                 </div>
 
                 {videoSrc && (
@@ -144,34 +179,31 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
                     <br />
                     düşünüyorsunuz?
                 </h2>
-                <a
-                    href={`/?proje=${encodeURIComponent(project.title)}#iletisim`}
-                    className="inline-flex items-center justify-center w-full md:w-auto border border-foreground bg-foreground text-background px-8 py-4 text-xs md:text-sm font-semibold tracking-[0.15em] uppercase hover:bg-background hover:text-foreground transition-all duration-300"
-                >
-                    Teklif Al
-                </a>
+                <QuoteLink project={project.title} />
             </section>
 
             {next && (
-                <Link href={`/project/${next.slug}`} className="group flex items-center justify-between gap-6 px-2 py-10 md:py-14 hover:bg-foreground hover:text-background transition-colors duration-300">
+                <Link href={`/project/${next.slug}`} className="group flex items-center justify-between gap-6 px-2 py-10 md:py-14">
                     <div className="min-w-0">
-                        <p className="text-[10px] md:text-xs font-semibold tracking-widest uppercase text-muted group-hover:text-background/70 mb-3 transition-colors duration-300">
+                        <p className="text-[10px] md:text-xs font-semibold tracking-widest uppercase text-muted mb-3">
                             Sıradaki Proje
                         </p>
                         <p className="font-heading text-2xl md:text-5xl uppercase break-words">
-                            {next.title} <span aria-hidden="true">&rarr;</span>
+                            {next.title} <span aria-hidden="true" className="inline-block group-hover:translate-x-3 transition-transform duration-500 ease-out">&rarr;</span>
                         </p>
                     </div>
                     {next.coverImage && (
-                        <img
-                            src={urlFor(next.coverImage).width(480).height(320).format("webp").url()}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            width={240}
-                            height={160}
-                            className="w-28 md:w-60 h-auto flex-shrink-0"
-                        />
+                        <div className="w-28 md:w-60 flex-shrink-0 overflow-hidden">
+                            <img
+                                src={urlFor(next.coverImage).width(480).height(320).format("webp").url()}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                width={240}
+                                height={160}
+                                className="w-full h-auto group-hover:scale-105 transition-transform duration-700 ease-out"
+                            />
+                        </div>
                     )}
                 </Link>
             )}

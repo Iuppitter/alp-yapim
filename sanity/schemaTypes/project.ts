@@ -53,6 +53,13 @@ export const project = defineType({
             ],
         }),
         defineField({
+            name: "partner",
+            title: "Müşteri Logosu",
+            type: "reference",
+            to: [{ type: "partner" }],
+            description: "İş Ortakları listesinden seçin. Boşsa proje adıyla aynı adı taşıyan iş ortağının logosu kullanılır.",
+        }),
+        defineField({
             name: "client",
             title: "Müşteri",
             type: "string",
