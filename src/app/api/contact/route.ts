@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
-import { escapeHtml, formSender, SYSTEM_SENDER } from '@/lib/forwardEmail';
+import { escapeHtml, customerRelay, SYSTEM_SENDER } from '@/lib/forwardEmail';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 const FORWARD_TO = process.env.FORWARDING_EMAIL || 'muratcan.akyol739@gmail.com';
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
         }
 
         // Yanıtlar bu adrese gelir, webhook onları info@ adresinden müşteriye aktarır.
-        const sender = formSender(String(email).trim());
+        const sender = customerRelay(String(email).trim());
 
         const { data, error } = await resend.emails.send({
             from: `Web İletişim Formu <${sender ?? SYSTEM_SENDER}>`,
