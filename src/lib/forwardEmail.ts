@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer';
 import PostalMime, { type Address, type Attachment, type Email } from 'postal-mime';
 import type { CreateEmailOptions } from 'resend';
 
@@ -42,9 +43,21 @@ function attachmentName(attachment: Attachment, index: number) {
     return attachment.filename || `ek-${index + 1}.${EXTENSIONS[attachment.mimeType] ?? 'bin'}`;
 }
 
+/**
+ * Some Turkish mail servers send unencoded ISO-8859-9 headers with no charset, which turns
+ * letters in the subject into "\uFFFD". Re-encode such headers as UTF-8 and leave the body as is.
+ */
+function normalizeHeaders(raw: Buffer) {
+    const ends = ['\r\n\r\n', '\n\n'].map((gap) => raw.indexOf(gap)).filter((index) => index >= 0);
+    const headers = raw.subarray(0, ends.length ? Math.min(...ends) : raw.length);
+    if (isUtf8(headers)) return raw;
+    const decoded = new TextDecoder('windows-1254').decode(headers);
+    return Buffer.concat([Buffer.from(decoded, 'utf8'), raw.subarray(headers.length)]);
+}
+
 /** Parses bytes, not a string: decoding first would corrupt non-UTF-8 (e.g. ISO-8859-9) emails. */
 export function parseRawEmail(raw: ArrayBuffer) {
-    return PostalMime.parse(raw, { attachmentEncoding: 'base64', forceRfc822Attachments: true });
+    return PostalMime.parse(normalizeHeaders(Buffer.from(raw)), { attachmentEncoding: 'base64', forceRfc822Attachments: true });
 }
 
 function withNote(email: Email, lines: string[]) {
