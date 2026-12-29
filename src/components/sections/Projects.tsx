@@ -37,6 +37,8 @@ export function Projects({ initialProjects = [] }: { initialProjects?: Project[]
                 setActiveCategory(perfectMatch);
             } else if (partialMatch) {
                 setActiveCategory(partialMatch);
+            } else {
+                setActiveCategory("Tümü");
             }
         };
 
@@ -57,13 +59,14 @@ export function Projects({ initialProjects = [] }: { initialProjects?: Project[]
                         <p className="text-xs tracking-[0.3em] uppercase text-muted mb-3">
                             Portfolyo
                         </p>
-                        <h2 className="font-heading text-3xl md:text-5xl font-normal tracking-tight">
+                        <h2 className="font-heading text-3xl md:text-5xl font-normal tracking-tight uppercase">
                             Projeler
                         </h2>
                     </div>
                     <p className="text-sm text-muted max-w-sm leading-relaxed">
                         Endüstriyel tesislerden mimari yapılara, enerji santrallerinden
                         ulaşım projelerine kadar geniş bir yelpazede çalışıyoruz.
+                        Bugüne kadar 50&apos;den fazla proje tamamladık.
                     </p>
                 </div>
 

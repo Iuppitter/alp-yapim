@@ -6,8 +6,6 @@ interface Service {
     icon: React.ReactNode;
     title: string;
     description: string;
-    stat: string;
-    statLabel: string;
 }
 
 const services: Service[] = [
@@ -16,32 +14,24 @@ const services: Service[] = [
         title: "Drone Çekimi",
         description:
             "Yüksek çözünürlüklü hava görüntüleme ile projelerinizi kuş bakışı perspektifinden belgeleyin. 4K video ve fotoğraf.",
-        stat: "4K",
-        statLabel: "Ultra HD",
     },
     {
         icon: <Building2 size={28} strokeWidth={1.2} />,
         title: "Mimari Fotoğraf",
         description:
             "Bina dış cepheleri, iç mekanlar ve mimari detayların profesyonel fotoğraflanması.",
-        stat: "360",
-        statLabel: "Derece Görüntü",
     },
     {
         icon: <Camera size={28} strokeWidth={1.2} />,
         title: "Endüstriyel Çekimler",
         description:
             "Fabrikalar, enerji santralleri ve endüstriyel tesislerin kapsamlı görsel dokümantasyonu.",
-        stat: "50+",
-        statLabel: "Tamamlanan Proje",
     },
     {
         icon: <Box size={28} strokeWidth={1.2} />,
         title: "Ürün Fotoğrafçılığı",
         description:
             "Ürünler, ekipmanlar ve teknik parçaların stüdyo kalitesinde profesyonel çekimi.",
-        stat: "PRO",
-        statLabel: "Stüdyo Kalite",
     },
 ];
 
@@ -71,7 +61,7 @@ export function Services() {
                     <p className="text-xs tracking-[0.3em] uppercase text-muted mb-3">
                         Uzmanlık Alanlarımız
                     </p>
-                    <h2 className="font-heading text-3xl md:text-5xl font-normal tracking-tight">
+                    <h2 className="font-heading text-3xl md:text-5xl font-normal tracking-tight uppercase">
                         Hizmetler
                     </h2>
                 </div>
@@ -81,8 +71,7 @@ export function Services() {
                     {services.map((service) => (
                         <div
                             key={service.title}
-                            onClick={() => handleServiceClick(service.title)}
-                            className="bg-surface p-8 md:p-10 h-full group hover:bg-surface-hover transition-colors duration-500 cursor-pointer"
+                            className="relative flex flex-col bg-surface p-8 md:p-10 h-full group hover:bg-surface-hover transition-colors duration-500"
                         >
                                 {/* Icon */}
                                 <div className="text-foreground mb-6 group-hover:scale-110 transition-transform duration-500">
@@ -99,15 +88,15 @@ export function Services() {
                                     {service.description}
                                 </p>
 
-                                {/* Stat */}
-                                <div className="mt-auto pt-6 border-t border-border">
-                                    <span className="text-2xl font-bold">
-                                        {service.stat}
-                                    </span>
-                                    <p className="text-[10px] tracking-[0.2em] uppercase text-muted mt-1">
-                                        {service.statLabel}
-                                    </p>
-                                </div>
+                                {/* The button's ::after covers the whole card, so the card is clickable and reachable by keyboard */}
+                                <button
+                                    type="button"
+                                    onClick={() => handleServiceClick(service.title)}
+                                    aria-label={`${service.title} projelerini gör`}
+                                    className="mt-auto w-full pt-6 border-t border-border text-left text-[10px] md:text-xs font-semibold tracking-[0.2em] uppercase cursor-pointer after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-foreground"
+                                >
+                                    Projeleri Gör <span aria-hidden="true" className="inline-block group-hover:translate-y-0.5 transition-transform duration-300">&darr;</span>
+                                </button>
                         </div>
                     ))}
                 </div>

@@ -47,12 +47,7 @@ export async function Footer() {
                     </div>
 
                     {/* Socials */}
-                    <div>
-                        <h4 className="text-xs font-semibold tracking-[0.2em] uppercase text-muted mb-4">
-                            Bizi Takip Edin
-                        </h4>
-                        <SocialLinks settings={siteSettings} />
-                    </div>
+                    <SocialLinks settings={siteSettings} />
                 </div>
 
                 {/* Bottom */}

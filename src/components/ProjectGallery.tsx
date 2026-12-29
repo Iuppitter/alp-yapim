@@ -16,7 +16,7 @@ export function ProjectGallery({ images, title }: ProjectGalleryProps) {
     if (!images || images.length === 0) {
         return (
             <div className="py-20 text-center text-[10px] uppercase font-bold tracking-widest text-muted border border-dashed border-border mt-8">
-                BU PROJE ICIN HENUZ GALERI FOTOGRAFI YUKLENMEMIS.
+                BU PROJE İÇİN HENÜZ GALERİ FOTOĞRAFI YÜKLENMEMİŞ.
             </div>
         );
     }
@@ -36,7 +36,7 @@ export function ProjectGallery({ images, title }: ProjectGalleryProps) {
                         >
                             <img
                                 src={thumbUrl}
-                                alt={`${title} - Fotograf ${i + 1}`}
+                                alt={`${title} - Fotoğraf ${i + 1}`}
                                 loading="lazy"
                                 decoding="async"
                                 className="w-full h-auto block"

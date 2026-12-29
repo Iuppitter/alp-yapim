@@ -1,6 +1,3 @@
-"use client";
-
-import { useState } from "react";
 import { Mail } from "lucide-react";
 
 function InstagramIcon({ size = 16 }: { size?: number }) {
@@ -60,85 +57,46 @@ function LinkedinIcon({ size = 16 }: { size?: number }) {
 }
 
 interface SocialLinksProps {
-    settings: {
+    settings?: {
         instagram?: string;
         youtube?: string;
         linkedin?: string;
         email?: string;
-    } | null;
+    };
 }
 
-export function SocialLinks({ settings }: SocialLinksProps) {
-    const [modalOpen, setModalOpen] = useState(false);
-    const [platformName, setPlatformName] = useState("");
+const iconClass = "w-10 h-10 border border-border rounded-full flex items-center justify-center text-muted hover:text-foreground hover:border-foreground transition-all duration-300";
 
-    const handleSocialClick = (e: React.MouseEvent, url: string | undefined, name: string) => {
-        if (!url) {
-            e.preventDefault();
-            setPlatformName(name);
-            setModalOpen(true);
-        }
-    };
+// Yalnızca Sanity'de (Site Ayarları) adresi girilmiş hesaplar gösterilir.
+export function SocialLinks({ settings }: SocialLinksProps) {
+    const accounts = [
+        { name: "Instagram", url: settings?.instagram, Icon: InstagramIcon },
+        { name: "YouTube", url: settings?.youtube, Icon: YoutubeIcon },
+        { name: "LinkedIn", url: settings?.linkedin, Icon: LinkedinIcon },
+    ].filter((account) => account.url);
+    const email = settings?.email || "info@alp-yapim.com";
 
     return (
-        <>
-            <div className="flex items-center gap-4">
-                <a
-                    href={settings?.instagram || "#"}
-                    onClick={(e) => handleSocialClick(e, settings?.instagram, "Instagram")}
-                    className="w-10 h-10 border border-border rounded-full flex items-center justify-center text-muted hover:text-foreground hover:border-foreground transition-all duration-300"
-                    target={settings?.instagram ? "_blank" : "_self"}
-                    rel="noreferrer"
-                    aria-label="Instagram"
-                >
-                    <InstagramIcon size={16} />
-                </a>
-                <a
-                    href={settings?.youtube || "#"}
-                    onClick={(e) => handleSocialClick(e, settings?.youtube, "YouTube")}
-                    className="w-10 h-10 border border-border rounded-full flex items-center justify-center text-muted hover:text-foreground hover:border-foreground transition-all duration-300"
-                    target={settings?.youtube ? "_blank" : "_self"}
-                    rel="noreferrer"
-                    aria-label="YouTube"
-                >
-                    <YoutubeIcon size={16} />
-                </a>
-                <a
-                    href={settings?.linkedin || "#"}
-                    onClick={(e) => handleSocialClick(e, settings?.linkedin, "LinkedIn")}
-                    className="w-10 h-10 border border-border rounded-full flex items-center justify-center text-muted hover:text-foreground hover:border-foreground transition-all duration-300"
-                    target={settings?.linkedin ? "_blank" : "_self"}
-                    rel="noreferrer"
-                    aria-label="LinkedIn"
-                >
-                    <LinkedinIcon size={16} />
-                </a>
-                <a
-                    href={`mailto:${settings?.email || "info@alp-yapim.com"}`}
-                    className="w-10 h-10 border border-border rounded-full flex items-center justify-center text-muted hover:text-foreground hover:border-foreground transition-all duration-300"
-                    aria-label="E-posta"
-                >
-                    <Mail size={16} />
-                </a>
-            </div>
-
-            {/* Brutalist Modal */}
-            {modalOpen && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/90 backdrop-blur-sm p-4">
-                    <div className="bg-surface border border-border max-w-sm w-full p-8 flex flex-col items-start gap-4">
-                        <h3 className="font-heading text-2xl uppercase tracking-tighter text-foreground">Çok Yakında</h3>
-                        <p className="text-sm text-foreground/80 leading-relaxed font-sans">
-                            <strong>{platformName}</strong> hesabımız kısa süre içerisinde aktif edilecektir.
-                        </p>
-                        <button
-                            onClick={() => setModalOpen(false)}
-                            className="mt-4 bg-foreground text-background px-6 py-3 border border-foreground text-[10px] sm:text-xs font-bold tracking-[0.2em] uppercase hover:bg-background hover:text-foreground transition-colors"
-                        >
-                            Kapat
-                        </button>
-                    </div>
+        <div>
+            <h4 className="text-xs font-semibold tracking-[0.2em] uppercase text-muted mb-4">
+                {accounts.length > 0 ? "Bizi Takip Edin" : "Bize Ulaşın"}
+            </h4>
+            {accounts.length > 0 ? (
+                <div className="flex items-center gap-4">
+                    {accounts.map(({ name, url, Icon }) => (
+                        <a key={name} href={url} target="_blank" rel="noreferrer" aria-label={name} className={iconClass}>
+                            <Icon size={16} />
+                        </a>
+                    ))}
+                    <a href={`mailto:${email}`} aria-label="E-posta" className={iconClass}>
+                        <Mail size={16} />
+                    </a>
                 </div>
+            ) : (
+                <a href={`mailto:${email}`} className="text-sm text-accent hover:text-foreground transition-colors">
+                    {email}
+                </a>
             )}
-        </>
+        </div>
     );
 }

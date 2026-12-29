@@ -53,6 +53,24 @@ export const project = defineType({
             ],
         }),
         defineField({
+            name: "client",
+            title: "Müşteri",
+            type: "string",
+            description: "Boş bırakılan bilgiler proje sayfasında gösterilmez.",
+        }),
+        defineField({
+            name: "scope",
+            title: "Yapılan İş",
+            type: "string",
+            description: "Örnek: Drone çekimi, iç mekan fotoğrafı",
+        }),
+        defineField({
+            name: "videoUrl",
+            title: "Video Bağlantısı",
+            type: "url",
+            description: "YouTube veya Vimeo bağlantısı. Galerinin üstünde oynatılır.",
+        }),
+        defineField({
             name: "location",
             title: "Lokasyon",
             type: "string",
@@ -64,7 +82,7 @@ export const project = defineType({
         }),
         defineField({
             name: "featured",
-            title: "One Cikan",
+            title: "Öne Çıkan",
             type: "boolean",
             initialValue: false,
         }),
