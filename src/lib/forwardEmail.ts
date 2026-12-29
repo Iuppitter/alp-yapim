@@ -220,3 +220,16 @@ export function buildReplyFailure(reply: Email, owner: string, reason: string): 
         text: `Yanıtın müşteriye ulaşmadı.\n\nNeden: ${reason}\n\nMüşterinin adresine ${PUBLIC_ADDRESS} ile yeni bir e-posta yaz.\n\nYazdığın yanıt:\n\n${reply.text ?? ''}`,
     };
 }
+
+/**
+ * Tells the owner that e-mail has stopped working. Sent from Resend's own address, which delivers
+ * to the account owner even when alp-yapim.com itself is no longer verified.
+ */
+export function buildAlert(owner: string): CreateEmailOptions {
+    return {
+        from: 'Alp Yapım Uyarı <onboarding@resend.dev>',
+        to: [owner],
+        subject: `UYARI: ${PUBLIC_ADDRESS} e-postaları durdu`,
+        text: `${PUBLIC_ADDRESS} adresine gelen e-postalar Gmail'ine iletilemiyor.\n\nGelen e-postalar Resend'de 30 gün saklanıyor, sorun çözülünce kurtarılabilir.\n\nÖnce buraya bak, alp-yapim.com yanında "Verified" yazmalı:\nhttps://resend.com/domains\n\nGelen e-postalar burada:\nhttps://resend.com/emails/receiving\n\nBu uyarı sorun sürdükçe günde bir kez gelir.`,
+    };
+}
