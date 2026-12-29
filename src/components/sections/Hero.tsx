@@ -1,5 +1,7 @@
 import Image from "next/image";
+import { getHeroFirstFrame } from "@/lib/heroFirstFrame";
 import { urlFor } from "@/lib/sanity";
+import { HeroVideo } from "./HeroVideo";
 
 interface HeroProps {
     settings?: {
@@ -15,25 +17,15 @@ interface HeroProps {
 
 export function Hero({ settings }: HeroProps) {
     const videoUrl = settings?.heroVideoUrl || settings?.heroVideoFileUrl;
-    const posterUrl = settings?.heroImage ? urlFor(settings.heroImage).width(1920).quality(85).url() : "/images/hero.webp";
+    const imageUrl = settings?.heroImage ? urlFor(settings.heroImage).width(1920).quality(85).url() : "/images/hero.webp";
 
     return (
         <section className="relative w-full h-screen overflow-hidden">
             {videoUrl ? (
-                <video
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    preload="metadata"
-                    poster={posterUrl}
-                    className="absolute inset-0 w-full h-full object-cover"
-                >
-                    <source src={videoUrl} type="video/mp4" />
-                </video>
+                <HeroVideo src={videoUrl} firstFrame={getHeroFirstFrame(videoUrl)} />
             ) : (
                 <Image
-                    src={posterUrl}
+                    src={imageUrl}
                     fill
                     priority
                     sizes="100vw"
