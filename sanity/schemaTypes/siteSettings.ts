@@ -24,12 +24,12 @@ export const siteSettings = defineType({
         }),
         defineField({
             name: "heroImage",
-            title: "Hero Görseli (Poster / Fallback)",
+            title: "Hero Görseli (Video yoksa)",
             type: "image",
             options: {
                 hotspot: true,
             },
-            description: "Video yüklenene kadar veya mobilde gösterilecek kapak görseli.",
+            description: "Yalnızca hero videosu eklenmemişse gösterilir. Video varken kullanılmaz.",
         }),
         defineField({
             name: "heroVideo",
