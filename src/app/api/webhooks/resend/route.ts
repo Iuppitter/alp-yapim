@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
-import { buildForward, parseRawEmail } from '@/lib/forwardEmail';
+import {
+    buildForward,
+    buildReply,
+    buildReplyFailure,
+    ownerReplyTarget,
+    parseRawEmail,
+} from '@/lib/forwardEmail';
 
 // Large attachments are downloaded and re-uploaded here.
 export const maxDuration = 60;
@@ -51,8 +57,35 @@ export async function POST(req: Request) {
 
         const email = await parseRawEmail(await raw.arrayBuffer());
 
+        const recipients = [...(received.data.received_for ?? []), ...received.data.to, ...(received.data.cc ?? [])];
+        const target = ownerReplyTarget(email, recipients, FORWARD_TO);
+        if (target) {
+            const lookup = target.emailId ? await resend.emails.receiving.get(target.emailId) : undefined;
+            const original = target.customer ? { from: target.customer } : lookup?.data;
+            let problem = lookup?.error;
+            if (original) {
+                const reply = await resend.emails.send(buildReply(email, original, target.address), {
+                    idempotencyKey: `reply/${emailId}`,
+                });
+                problem = reply.error;
+            }
+            if (!problem) return NextResponse.json({ success: true });
+
+            // Worth retrying: rate limit, bad key, outage. Anything else won't fix itself.
+            const code = problem.statusCode ?? 500;
+            if (code >= 500 || [401, 403, 429].includes(code)) return fail('could not send the reply', problem);
+
+            console.error('[mail forward] reply not sent', problem);
+            const reason = code === 404 ? 'Asıl e-posta Resend\'den silinmiş (30 gün saklanıyor).' : problem.message;
+            const notice = await resend.emails.send(buildReplyFailure(email, FORWARD_TO, reason), {
+                idempotencyKey: `reply-failure/${emailId}`,
+            });
+            if (notice.error) return fail('could not report the failed reply', notice.error);
+            return NextResponse.json({ success: false });
+        }
+
         // The idempotency key stops webhook retries from delivering the same email twice.
-        let sent = await resend.emails.send(buildForward(email, FORWARD_TO), {
+        let sent = await resend.emails.send(buildForward(email, emailId, FORWARD_TO), {
             idempotencyKey: `forward/${emailId}`,
         });
 
@@ -60,7 +93,7 @@ export async function POST(req: Request) {
         const status = sent.error?.statusCode ?? 0;
         if (email.attachments.length > 0 && [400, 413, 422].includes(status)) {
             console.error('[mail forward] sending without attachments', sent.error);
-            sent = await resend.emails.send(buildForward(email, FORWARD_TO, rawUrl), {
+            sent = await resend.emails.send(buildForward(email, emailId, FORWARD_TO, rawUrl), {
                 idempotencyKey: `forward-link/${emailId}`,
             });
         }
