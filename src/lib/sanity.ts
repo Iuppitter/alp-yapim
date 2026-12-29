@@ -51,7 +51,6 @@ export const SITE_SETTINGS_QUERY = `*[_type == "siteSettings"][0] {
   heroVideoUrl,
   aboutText,
   email,
-  phone,
   phoneList,
   instagram,
   youtube,

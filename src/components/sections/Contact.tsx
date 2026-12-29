@@ -6,12 +6,13 @@ import { MapPin, Phone, Mail as MailIcon, Send, Loader2 } from "lucide-react";
 interface ContactProps {
     settings?: {
         phoneList?: string[];
-        phone?: string;
         email?: string;
     };
 }
 
 export function Contact({ settings }: ContactProps) {
+    // Numaralar yalnızca Sanity'den gelir; liste boşsa telefon kutusu gösterilmez.
+    const phones = settings?.phoneList?.filter((p) => p?.trim()) ?? [];
     const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
     const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" });
 
@@ -70,27 +71,23 @@ export function Contact({ settings }: ContactProps) {
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-6 p-5 border border-border hover:border-foreground/30 transition-colors duration-300">
-                                <div className="flex-shrink-0 flex items-center justify-center text-foreground">
-                                    <Phone size={28} strokeWidth={1.5} />
-                                </div>
-                                <div>
-                                    <p className="text-[10px] tracking-[0.2em] uppercase text-muted mb-1">
-                                        Telefon
-                                    </p>
-                                    {settings?.phoneList && settings.phoneList.length > 0 ? (
-                                        settings.phoneList.map((p, idx) => (
+                            {phones.length > 0 && (
+                                <div className="flex items-center gap-6 p-5 border border-border hover:border-foreground/30 transition-colors duration-300">
+                                    <div className="flex-shrink-0 flex items-center justify-center text-foreground">
+                                        <Phone size={28} strokeWidth={1.5} />
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] tracking-[0.2em] uppercase text-muted mb-1">
+                                            Telefon
+                                        </p>
+                                        {phones.map((p, idx) => (
                                             <p key={idx} className="text-sm md:text-base text-foreground mb-1 last:mb-0">
                                                 {p}
                                             </p>
-                                        ))
-                                    ) : (
-                                        <p className="text-sm md:text-base text-foreground">
-                                            {settings?.phone || "+90 507 429 97 27"}
-                                        </p>
-                                    )}
+                                        ))}
+                                    </div>
                                 </div>
-                            </div>
+                            )}
 
                             <div className="flex items-center gap-6 p-5 border border-border hover:border-foreground/30 transition-colors duration-300">
                                 <div className="flex-shrink-0 flex items-center justify-center text-foreground">
