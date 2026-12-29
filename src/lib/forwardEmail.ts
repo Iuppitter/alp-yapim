@@ -2,7 +2,9 @@ import { isUtf8 } from 'node:buffer';
 import PostalMime, { type Address, type Attachment, type Email } from 'postal-mime';
 import type { CreateEmailOptions } from 'resend';
 
-const MAILBOX = 'info@alp-yapim.com';
+// Not info@: Gmail sends as that address, so it would treat these emails as the owner's own
+// and ignore Reply-To. Mail sent here still arrives, Resend receives for the whole domain.
+export const SYSTEM_SENDER = 'gelen@alp-yapim.com';
 
 function mailboxes(list: Address[] | undefined) {
     return (list ?? []).flatMap((entry) => entry.group ?? [entry]).filter((m) => m.address);
@@ -25,9 +27,9 @@ function escapeHtml(value: string) {
 // The original sender can't be used in From (it would fail DMARC), so it goes in the display name.
 function fromHeader(email: Email) {
     const [sender] = mailboxes(email.from ? [email.from] : undefined);
-    if (!sender) return `Bilinmeyen gönderen <${MAILBOX}>`;
+    if (!sender) return `Bilinmeyen gönderen <${SYSTEM_SENDER}>`;
     const label = sender.name ? `${sender.name} (${sender.address})` : sender.address;
-    return `"${label.replace(/["\\\r\n]/g, ' ').trim()}" <${MAILBOX}>`;
+    return `"${label.replace(/["\\\r\n]/g, ' ').trim()}" <${SYSTEM_SENDER}>`;
 }
 
 const EXTENSIONS: Record<string, string> = {
@@ -71,7 +73,8 @@ function withNote(email: Email, lines: string[]) {
         // Insert after <body> so a full HTML document stays valid.
         body = /<body[^>]*>/i.test(body) ? body.replace(/<body[^>]*>/i, (tag) => tag + html) : html + body;
     }
-    return { html: body, text: `${text}\n\n${email.text ?? ''}` };
+    // For HTML-only emails, leave text out so Resend derives it from the HTML.
+    return { html: body, text: body && !email.text ? undefined : `${text}\n\n${email.text ?? ''}` };
 }
 
 /**
@@ -100,8 +103,7 @@ export function buildForward(email: Email, to: string, rawUrl?: string): CreateE
         to: [to],
         replyTo: replyTo.map((m) => m.address),
         subject: email.subject || '(konu yok)',
-        text,
-        ...(html ? { html } : {}),
+        ...(html ? { html, text } : { text: text ?? '' }),
         ...(references ? { headers: { References: references } } : {}),
         attachments: rawUrl
             ? undefined
