@@ -57,8 +57,7 @@ export async function POST(req: Request) {
 
         const email = await parseRawEmail(await raw.arrayBuffer());
 
-        const recipients = [...(received.data.received_for ?? []), ...received.data.to, ...(received.data.cc ?? [])];
-        const target = ownerReplyTarget(email, recipients, FORWARD_TO);
+        const target = ownerReplyTarget(email, FORWARD_TO);
         if (target) {
             const lookup = target.emailId ? await resend.emails.receiving.get(target.emailId) : undefined;
             const original = target.customer ? { from: target.customer } : lookup?.data;

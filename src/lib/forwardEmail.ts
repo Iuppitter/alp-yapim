@@ -1,5 +1,5 @@
 import { isUtf8 } from 'node:buffer';
-import PostalMime, { type Address, type Attachment, type Email } from 'postal-mime';
+import PostalMime, { addressParser, type Address, type Attachment, type Email } from 'postal-mime';
 import type { CreateEmailOptions } from 'resend';
 
 const DOMAIN = 'alp-yapim.com';
@@ -9,21 +9,23 @@ const PUBLIC_ADDRESS = `info@${DOMAIN}`;
 // and ignore Reply-To. Mail sent here still arrives, Resend receives for the whole domain.
 export const SYSTEM_SENDER = `gelen@${DOMAIN}`;
 
-// Each forward comes from its own address, so that a plain Reply in any email app comes back
-// to the webhook, which passes it on to the customer from info@.
-const relayAddress = (emailId: string) => `yanit-${emailId}@${DOMAIN}`;
-const RELAY_PATTERN = new RegExp(`yanit-([0-9a-f-]{36})@${DOMAIN.replace('.', '\\.')}`, 'i');
+// Forwards and form messages come from an address that spells out the customer's, so that a plain
+// Reply in any email app comes back to the webhook, which passes it on from info@.
+// ahmet@x.com becomes ahmet=x.com@alp-yapim.com ("form=" is how the first form messages began).
+const HOST = DOMAIN.replace('.', '\\.');
+const CUSTOMER_PATTERN = new RegExp(`(?:form=)?([^=@\\s<>]+)=([^=@\\s<>]+)@${HOST}`, 'i');
 
-// A form message has no received email to look up, so its reply address holds the customer's own:
-// ahmet@x.com becomes form=ahmet=x.com@. Mail servers allow 64 characters before the @.
-const FORM_PATTERN = new RegExp(`form=([^=@\\s<>]+)=([^=@\\s<>]+)@${DOMAIN.replace('.', '\\.')}`, 'i');
-
-/** Sender for a contact form message, or undefined when the address doesn't fit. */
-export function formSender(customer: string) {
+/** The reply address for a customer, or undefined when theirs doesn't fit in one. */
+export function customerRelay(customer: string) {
     if (!/^[\w.+-]+@[\w.-]+$/.test(customer)) return undefined;
-    const local = `form=${customer.replace('@', '=')}`;
+    const local = customer.replace('@', '=');
+    // Mail servers allow 64 characters before the @.
     return local.length <= 64 ? `${local}@${DOMAIN}` : undefined;
 }
+
+// For the rest the address names the received email, which is then looked up in Resend (kept 30 days).
+const lookupRelay = (emailId: string) => `yanit-${emailId}@${DOMAIN}`;
+const LOOKUP_PATTERN = new RegExp(`yanit-([0-9a-f-]{36})@${HOST}`, 'i');
 
 function mailboxes(list: Address[] | undefined) {
     return (list ?? []).flatMap((entry) => entry.group ?? [entry]).filter((m) => m.address);
@@ -127,9 +129,11 @@ export function buildForward(email: Email, emailId: string, to: string, rawUrl?:
     const { html, text } = withNote(email, note);
 
     const references = joinIds(email.references, email.messageId);
+    const answerTo = email.replyTo?.length ? mailboxes(email.replyTo) : mailboxes(email.from ? [email.from] : undefined);
+    const relay = answerTo.length === 1 ? customerRelay(answerTo[0].address ?? '') : undefined;
 
     return {
-        from: fromHeader(email, relayAddress(emailId)),
+        from: fromHeader(email, relay ?? lookupRelay(emailId)),
         to: [to],
         subject: email.subject || '(konu yok)',
         ...(html ? { html, text } : { text: text ?? '' }),
@@ -141,24 +145,41 @@ export function buildForward(email: Email, emailId: string, to: string, rawUrl?:
 }
 
 function parseTarget(recipient: string): ReplyTarget | undefined {
-    const relay = recipient.match(RELAY_PATTERN);
-    if (relay) return { address: relay[0], emailId: relay[1] };
-    const form = recipient.match(FORM_PATTERN);
-    return form ? { address: form[0], customer: `${form[1]}@${form[2]}` } : undefined;
+    const lookup = recipient.match(LOOKUP_PATTERN);
+    if (lookup) return { address: lookup[0], emailId: lookup[1] };
+    const relay = recipient.match(CUSTOMER_PATTERN);
+    return relay ? { address: relay[0], customer: `${relay[1]}@${relay[2]}` } : undefined;
 }
 
 type ReplyTarget = { address: string; emailId?: string; customer?: string };
 
-/** What this email answers (a forward or a form message), if the owner really sent it. */
-export function ownerReplyTarget(email: Email, recipients: string[], owner: string): ReplyTarget | undefined {
-    const target = recipients.map(parseTarget).find(Boolean);
-    const sender = mailboxes(email.from ? [email.from] : undefined)[0]?.address?.toLowerCase();
+/**
+ * What this email answers (a forward or a form message), if the owner really sent it.
+ * Reply addresses can be guessed, so this check alone stops strangers from sending as info@.
+ */
+export function ownerReplyTarget(email: Email, owner: string): ReplyTarget | undefined {
+    // Repeated headers could make the mail server and this parser look at different addresses.
+    const count = (key: string) => email.headers.filter((header) => header.key === key).length;
+    if (count('from') !== 1 || count('to') !== 1) return undefined;
+
+    // Only To, which the sender's mail server signs. The delivery address isn't signed, so an old
+    // email from the owner could be sent again to any reply address.
+    const target = mailboxes(email.to).map((m) => parseTarget(m.address ?? '')).find(Boolean);
+    // email.from holds only the first address, so read the header itself.
+    const senders = mailboxes(addressParser(email.headers.find((header) => header.key === 'from')?.value ?? ''));
+    const sender = senders.length === 1 ? senders[0].address?.toLowerCase() : undefined;
     if (!target || !sender || ![owner.toLowerCase(), PUBLIC_ADDRESS].includes(sender)) return undefined;
 
-    // From can be forged. The first result is the one our own mail server added.
+    // From can be forged. The first result is the one our own mail server added. It quotes text the
+    // sender chose, so a second "dmarc=" means someone is trying to fake a pass.
     const verdict = email.headers.find((header) => header.key === 'authentication-results')?.value ?? '';
-    const [server, ...checks] = verdict.replace(/\([^)]*\)/g, '').split(';').map((part) => part.trim());
-    return server === 'amazonses.com' && checks.some((check) => check.startsWith('dmarc=pass')) ? target : undefined;
+    const results = [...verdict.matchAll(/dmarc=(\w*)(?:\s+header\.from=([\w.-]+))?/gi)];
+    const passed =
+        /^\s*amazonses\.com\s*;/i.test(verdict) &&
+        results.length === 1 &&
+        results[0][1].toLowerCase() === 'pass' &&
+        results[0][2]?.toLowerCase() === sender.split('@')[1];
+    return passed ? target : undefined;
 }
 
 type Original = { from: string; reply_to?: string[] | null; message_id?: string };
@@ -168,10 +189,15 @@ export function buildReply(reply: Email, original: Original, relay: string): Cre
     const to = original.reply_to?.length ? original.reply_to : [original.from];
     // The quoted text contains the internal address, show the customer's own instead.
     const customer = to[0].match(/<([^>]+)>/)?.[1] ?? to[0];
-    const pattern = new RegExp(relay.replace(/[.+]/g, '\\$&'), 'gi');
+    // Gmail turns only the part after the last "=" of the address into a link, so allow for that tag.
+    const escaped = relay.replace(/[.+]/g, '\\$&');
+    const linked = escaped.replace(/^(.*=)(.*)$/, '$1<a [^>]*>$2</a>');
+    const pattern = new RegExp(`${linked}|${escaped}`, 'gi');
     const clean = (body?: string) => body?.replace(pattern, () => customer);
     const html = clean(reply.html);
-    const messageId = original.message_id;
+    // The forward passed on the customer's own message id, which comes just before the forward's.
+    const quoted = joinIds(reply.references).split(' ').filter((id) => id && id !== reply.inReplyTo);
+    const messageId = original.message_id ?? quoted.at(-1);
 
     return {
         from: `Alp Yapım <${PUBLIC_ADDRESS}>`,
