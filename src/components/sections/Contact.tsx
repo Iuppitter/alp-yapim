@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { MapPin, Phone, Mail as MailIcon, Send, Loader2 } from "lucide-react";
 
 interface ContactProps {
@@ -10,11 +10,21 @@ interface ContactProps {
     };
 }
 
+// Proje sayfasındaki "teklif al" düğmesi /?proje=<ad>#iletisim adresine gelir; konu ondan doldurulur.
+const noSubscribe = () => () => {};
+function readSuggestedSubject() {
+    const project = new URLSearchParams(window.location.search).get("proje")?.trim();
+    return project ? `${project} benzeri çekim`.slice(0, 200) : "";
+}
+
 export function Contact({ settings }: ContactProps) {
     // Numaralar yalnızca Sanity'den gelir; liste boşsa telefon kutusu gösterilmez.
     const phones = settings?.phoneList?.filter((p) => p?.trim()) ?? [];
     const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
-    const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" });
+    const suggestedSubject = useSyncExternalStore(noSubscribe, readSuggestedSubject, () => "");
+    // subject null: ziyaretçi konuya henüz dokunmadı, öneri gösterilir.
+    const [formData, setFormData] = useState<{ name: string; email: string; subject: string | null; message: string }>({ name: "", email: "", subject: null, message: "" });
+    const subject = formData.subject ?? suggestedSubject;
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -23,7 +33,7 @@ export function Contact({ settings }: ContactProps) {
             const res = await fetch("/api/contact", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(formData),
+                body: JSON.stringify({ ...formData, subject }),
             });
             if (res.ok) {
                 setStatus("success");
@@ -46,7 +56,7 @@ export function Contact({ settings }: ContactProps) {
                             <p className="text-xs tracking-[0.3em] uppercase text-muted mb-3">
                                 İletişim
                             </p>
-                            <h2 className="font-heading text-3xl md:text-5xl font-normal tracking-tight mb-6">
+                            <h2 className="font-heading text-3xl md:text-5xl font-normal tracking-tight uppercase mb-6">
                                 Projenizi
                                 <br />
                                 <span>Konuşalım</span>
@@ -97,7 +107,7 @@ export function Contact({ settings }: ContactProps) {
                                     <p className="text-[10px] tracking-[0.2em] uppercase text-muted mb-1">
                                         Konum
                                     </p>
-                                    <p className="text-sm md:text-base text-foreground">Istanbul, Türkiye</p>
+                                    <p className="text-sm md:text-base text-foreground">İstanbul, Türkiye</p>
                                 </div>
                             </div>
                         </div>
@@ -146,17 +156,17 @@ export function Contact({ settings }: ContactProps) {
                                 </label>
                                 <input
                                     type="text"
-                                    value={formData.subject}
+                                    value={subject}
                                     onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                                     maxLength={200}
-                                    placeholder="Proje turu ve kapsamı"
+                                    placeholder="Proje türü ve kapsamı"
                                     className="w-full bg-transparent border border-border px-4 py-3.5 text-sm text-foreground placeholder:text-muted/50 focus:outline-none focus:border-foreground/50 transition-colors duration-300"
                                 />
                             </div>
 
                             <div>
                                 <label className="block text-[10px] tracking-[0.2em] uppercase text-muted mb-2">
-                                    Mesajiniz
+                                    Mesajınız
                                 </label>
                                 <textarea
                                     rows={5}
@@ -164,7 +174,7 @@ export function Contact({ settings }: ContactProps) {
                                     value={formData.message}
                                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                                     maxLength={5000}
-                                    placeholder="Projeniz hakkinda kısa bilgi verin..."
+                                    placeholder="Projeniz hakkında kısa bilgi verin..."
                                     className="w-full bg-transparent border border-border px-4 py-3.5 text-sm text-foreground placeholder:text-muted/50 focus:outline-none focus:border-foreground/50 transition-colors duration-300 resize-none"
                                 />
                             </div>

@@ -16,6 +16,18 @@ export function urlFor(source: any) {
   return builder.image(source);
 }
 
+// Görselin en-boy bilgisi Sanity kimliğinde yazılı (image-<kimlik>-1920x1280-webp); kırpma varsa hesaba katılır.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function getImageSize(source: any): { width: number; height: number } | undefined {
+  const match = /-(\d+)x(\d+)-\w+$/.exec(source?.asset?._ref ?? "");
+  if (!match) return undefined;
+  const crop = source.crop ?? {};
+  return {
+    width: Math.round(Number(match[1]) * (1 - (crop.left ?? 0) - (crop.right ?? 0))),
+    height: Math.round(Number(match[2]) * (1 - (crop.top ?? 0) - (crop.bottom ?? 0))),
+  };
+}
+
 // GROQ Queries
 export const PROJECTS_QUERY = `*[_type == "project"] | order(order asc, date desc) {
   _id,

@@ -53,12 +53,20 @@ export function Hero({ settings }: HeroProps) {
                     </div>
 
                     {/* Right: CTA */}
-                    <a
-                        href="#projeler"
-                        className="inline-flex items-center gap-3 text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase text-white border border-white/40 px-6 py-3 hover:bg-white hover:text-black transition-colors w-fit"
-                    >
-                        Projeleri İncele <span className="text-base leading-none">&#8595;</span>
-                    </a>
+                    <div className="flex flex-wrap items-stretch gap-3">
+                        <a
+                            href="#iletisim"
+                            className="inline-flex items-center gap-3 text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase text-black bg-white border border-white px-6 py-3 hover:bg-white/85 transition-colors"
+                        >
+                            Teklif Al
+                        </a>
+                        <a
+                            href="#projeler"
+                            className="inline-flex items-center gap-3 text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase text-white border border-white/40 px-6 py-3 hover:bg-white hover:text-black transition-colors"
+                        >
+                            Projeleri İncele <span className="text-base leading-none">&#8595;</span>
+                        </a>
+                    </div>
                 </div>
             </div>
         </section>

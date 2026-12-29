@@ -84,10 +84,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
                             "name": "ALP YAPIM",
                             "url": SITE_URL,
                             "logo": `${SITE_URL}/icon.svg`,
-                            "description": "Endustriyel tesisler, mimari yapilar ve buyuk olcekli projeler icin profesyonel drone cekimi ve goruntuleme hizmetleri.",
+                            "description": "Endüstriyel tesisler, mimari yapılar ve büyük ölçekli projeler için profesyonel drone çekimi ve görüntüleme hizmetleri.",
                             "address": {
                                 "@type": "PostalAddress",
-                                "addressLocality": "Istanbul",
+                                "addressLocality": "İstanbul",
                                 "addressCountry": "TR"
                             },
                             "sameAs": []
