@@ -14,6 +14,17 @@ export const SYSTEM_SENDER = `gelen@${DOMAIN}`;
 const relayAddress = (emailId: string) => `yanit-${emailId}@${DOMAIN}`;
 const RELAY_PATTERN = new RegExp(`yanit-([0-9a-f-]{36})@${DOMAIN.replace('.', '\\.')}`, 'i');
 
+// A form message has no received email to look up, so its reply address holds the customer's own:
+// ahmet@x.com becomes form=ahmet=x.com@. Mail servers allow 64 characters before the @.
+const FORM_PATTERN = new RegExp(`form=([^=@\\s<>]+)=([^=@\\s<>]+)@${DOMAIN.replace('.', '\\.')}`, 'i');
+
+/** Sender for a contact form message, or undefined when the address doesn't fit. */
+export function formSender(customer: string) {
+    if (!/^[\w.+-]+@[\w.-]+$/.test(customer)) return undefined;
+    const local = `form=${customer.replace('@', '=')}`;
+    return local.length <= 64 ? `${local}@${DOMAIN}` : undefined;
+}
+
 function mailboxes(list: Address[] | undefined) {
     return (list ?? []).flatMap((entry) => entry.group ?? [entry]).filter((m) => m.address);
 }
@@ -24,7 +35,7 @@ function describe(list: Address[] | undefined) {
         .join(', ');
 }
 
-function escapeHtml(value: string) {
+export function escapeHtml(value: string) {
     return value
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -129,35 +140,47 @@ export function buildForward(email: Email, emailId: string, to: string, rawUrl?:
     };
 }
 
-/** The id of the forward that this email answers, if the owner really sent it. */
-export function ownerReplyTarget(email: Email, recipients: string[], owner: string) {
-    const id = recipients.map((address) => address.match(RELAY_PATTERN)?.[1]).find(Boolean);
+function parseTarget(recipient: string): ReplyTarget | undefined {
+    const relay = recipient.match(RELAY_PATTERN);
+    if (relay) return { address: relay[0], emailId: relay[1] };
+    const form = recipient.match(FORM_PATTERN);
+    return form ? { address: form[0], customer: `${form[1]}@${form[2]}` } : undefined;
+}
+
+type ReplyTarget = { address: string; emailId?: string; customer?: string };
+
+/** What this email answers (a forward or a form message), if the owner really sent it. */
+export function ownerReplyTarget(email: Email, recipients: string[], owner: string): ReplyTarget | undefined {
+    const target = recipients.map(parseTarget).find(Boolean);
     const sender = mailboxes(email.from ? [email.from] : undefined)[0]?.address?.toLowerCase();
-    if (!id || !sender || ![owner.toLowerCase(), PUBLIC_ADDRESS].includes(sender)) return undefined;
+    if (!target || !sender || ![owner.toLowerCase(), PUBLIC_ADDRESS].includes(sender)) return undefined;
 
     // From can be forged. The first result is the one our own mail server added.
     const verdict = email.headers.find((header) => header.key === 'authentication-results')?.value ?? '';
     const [server, ...checks] = verdict.replace(/\([^)]*\)/g, '').split(';').map((part) => part.trim());
-    return server === 'amazonses.com' && checks.some((check) => check.startsWith('dmarc=pass')) ? id : undefined;
+    return server === 'amazonses.com' && checks.some((check) => check.startsWith('dmarc=pass')) ? target : undefined;
 }
 
-type Original = { from: string; reply_to: string[] | null; message_id: string };
+type Original = { from: string; reply_to?: string[] | null; message_id?: string };
 
 /** Passes the owner's reply on to the customer, from the public address. */
-export function buildReply(reply: Email, original: Original, originalId: string): CreateEmailOptions {
+export function buildReply(reply: Email, original: Original, relay: string): CreateEmailOptions {
     const to = original.reply_to?.length ? original.reply_to : [original.from];
     // The quoted text contains the internal address, show the customer's own instead.
     const customer = to[0].match(/<([^>]+)>/)?.[1] ?? to[0];
-    const clean = (body?: string) => body?.replace(new RegExp(relayAddress(originalId), 'gi'), () => customer);
+    const pattern = new RegExp(relay.replace(/[.+]/g, '\\$&'), 'gi');
+    const clean = (body?: string) => body?.replace(pattern, () => customer);
     const html = clean(reply.html);
-    const references = joinIds(reply.references, original.message_id);
+    const messageId = original.message_id;
 
     return {
         from: `Alp Yapım <${PUBLIC_ADDRESS}>`,
         to,
         subject: reply.subject || 'Yanıt',
         ...(html ? { html, text: clean(reply.text) } : { text: clean(reply.text) ?? '' }),
-        headers: { 'In-Reply-To': original.message_id, References: references },
+        ...(messageId
+            ? { headers: { 'In-Reply-To': messageId, References: joinIds(reply.references, messageId) } }
+            : {}),
         attachments: toAttachments(reply),
     };
 }
