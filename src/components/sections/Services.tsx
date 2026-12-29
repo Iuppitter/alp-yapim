@@ -25,7 +25,7 @@ const services: Service[] = [
         icon: <Camera size={28} strokeWidth={1.2} />,
         title: "Endüstriyel Çekimler",
         description:
-            "Fabrikalar, enerji santralleri ve endüstriyel tesislerin kapsamlı görsel dokümantasyonu.",
+            "Fabrikalar ve endüstriyel tesislerin kapsamlı görsel dokümantasyonu.",
     },
     {
         icon: <Box size={28} strokeWidth={1.2} />,
