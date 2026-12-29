@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import Script from "next/script";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const GTM_ID = "GTM-M3MQ2TCS";
@@ -15,6 +16,7 @@ const grReadOne = localFont({
 });
 
 export const metadata: Metadata = {
+    metadataBase: new URL(SITE_URL),
     title: {
         template: '%s | ALP YAPIM',
         default: 'ALP YAPIM | Profesyonel Görüntüleme',
@@ -25,13 +27,13 @@ export const metadata: Metadata = {
     openGraph: {
         title: 'ALP YAPIM | Portfolyo',
         description: 'Mimari ve Endüstriyel Görüntüleme Hizmetleri.',
-        url: 'https://alp-yapim.com',
+        url: SITE_URL,
         siteName: 'ALP YAPIM',
         locale: 'tr_TR',
         type: 'website',
         images: [
             {
-                url: 'https://alp-yapim.com/images/hero.webp',
+                url: '/images/hero.webp',
                 width: 1920,
                 height: 1080,
                 alt: 'Alp Yapım Hero Image',
@@ -80,8 +82,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
                             "@context": "https://schema.org",
                             "@type": "Organization",
                             "name": "ALP YAPIM",
-                            "url": "https://alp-yapim.com",
-                            "logo": "https://alp-yapim.com/icon.svg",
+                            "url": SITE_URL,
+                            "logo": `${SITE_URL}/icon.svg`,
                             "description": "Endustriyel tesisler, mimari yapilar ve buyuk olcekli projeler icin profesyonel drone cekimi ve goruntuleme hizmetleri.",
                             "address": {
                                 "@type": "PostalAddress",

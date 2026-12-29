@@ -1,5 +1,12 @@
+/* eslint-disable @next/next/no-html-link-for-pages -- next/link does not scroll again when the address already ends with the same #section */
 import { client, SITE_SETTINGS_QUERY } from "@/lib/sanity";
 import { SocialLinks } from "./SocialLinks";
+
+const navLinks = [
+    { href: "/#projeler", label: "Projeler" },
+    { href: "/#hizmetler", label: "Hizmetler" },
+    { href: "/#iletisim", label: "İletişim" },
+];
 
 export async function Footer() {
     const currentYear = new Date().getFullYear();
@@ -27,24 +34,15 @@ export async function Footer() {
                             Navigasyon
                         </h4>
                         <div className="flex flex-col gap-3">
-                            <a
-                                href="#projeler"
-                                className="text-sm text-accent hover:text-foreground transition-colors"
-                            >
-                                Projeler
-                            </a>
-                            <a
-                                href="#hizmetler"
-                                className="text-sm text-accent hover:text-foreground transition-colors"
-                            >
-                                Hizmetler
-                            </a>
-                            <a
-                                href="#iletisim"
-                                className="text-sm text-accent hover:text-foreground transition-colors"
-                            >
-                                İletişim
-                            </a>
+                            {navLinks.map((link) => (
+                                <a
+                                    key={link.href}
+                                    href={link.href}
+                                    className="text-sm text-accent hover:text-foreground transition-colors"
+                                >
+                                    {link.label}
+                                </a>
+                            ))}
                         </div>
                     </div>
 

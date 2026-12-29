@@ -1,4 +1,4 @@
-
+import type { Metadata } from "next";
 import { Hero } from "@/components/sections/Hero";
 import { Projects } from "@/components/sections/Projects";
 import { Partners } from "@/components/sections/Partners";
@@ -10,6 +10,10 @@ import { Header } from "@/components/Header";
 import { client, SITE_SETTINGS_QUERY, HOME_PROJECTS_QUERY, PARTNERS_QUERY } from "@/lib/sanity";
 
 export const revalidate = 60;
+
+export const metadata: Metadata = {
+    alternates: { canonical: "/" },
+};
 
 export default async function Home() {
     const [initialProjects, partners, settings] = await Promise.all([

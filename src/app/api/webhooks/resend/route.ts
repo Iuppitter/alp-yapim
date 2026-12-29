@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import {
+    buildAlert,
     buildForward,
     buildReply,
     buildReplyFailure,
@@ -19,12 +20,25 @@ function fail(step: string, error: unknown) {
     return NextResponse.json({ error: step }, { status: 500 });
 }
 
+// At most once a day: Resend ignores a repeated idempotency key for 24 hours.
+async function alertOwner(resend: Resend) {
+    const { error } = await resend.emails.send(buildAlert(FORWARD_TO), {
+        idempotencyKey: `mail-alert/${new Date().toISOString().slice(0, 10)}`,
+    });
+    if (error) console.error('[mail forward] could not alert the owner', error);
+}
+
+// Rate limits and outages pass on a retry; a rejected domain or key needs the owner.
+async function alertIfBlocked(resend: Resend, error: { statusCode: number | null }) {
+    if ([400, 401, 403].includes(error.statusCode ?? 0)) await alertOwner(resend);
+}
+
 export async function POST(req: Request) {
     const resend = new Resend(process.env.RESEND_API_KEY);
     const payload = await req.text();
     const secret = process.env.RESEND_WEBHOOK_SECRET;
 
-    let event: { type?: string; data?: { email_id?: string } };
+    let event: { type?: string; data?: { email_id?: string; id?: string } };
     try {
         event = secret
             ? (resend.webhooks.verify({
@@ -39,6 +53,15 @@ export async function POST(req: Request) {
             : JSON.parse(payload);
     } catch {
         return NextResponse.json({ error: 'Invalid webhook' }, { status: 400 });
+    }
+
+    if (event?.type === 'domain.updated' && event.data?.id) {
+        // Ask Resend instead of trusting the event, which anyone could post here.
+        const domain = await resend.domains.get(event.data.id);
+        if (domain.error) return fail('could not read the domain', domain.error);
+        const broken = ['failed', 'partially_failed'].includes(domain.data.status);
+        if (broken) await alertOwner(resend);
+        return NextResponse.json({ success: true });
     }
 
     // Forwarding also emits events (email.sent, ...); reacting to those would loop.
@@ -72,14 +95,20 @@ export async function POST(req: Request) {
 
             // Worth retrying: rate limit, bad key, outage. Anything else won't fix itself.
             const code = problem.statusCode ?? 500;
-            if (code >= 500 || [401, 403, 429].includes(code)) return fail('could not send the reply', problem);
+            if (code >= 500 || [401, 403, 429].includes(code)) {
+                await alertIfBlocked(resend, problem);
+                return fail('could not send the reply', problem);
+            }
 
             console.error('[mail forward] reply not sent', problem);
             const reason = code === 404 ? 'Asıl e-posta Resend\'den silinmiş (30 gün saklanıyor).' : problem.message;
             const notice = await resend.emails.send(buildReplyFailure(email, FORWARD_TO, reason), {
                 idempotencyKey: `reply-failure/${emailId}`,
             });
-            if (notice.error) return fail('could not report the failed reply', notice.error);
+            if (notice.error) {
+                await alertIfBlocked(resend, notice.error);
+                return fail('could not report the failed reply', notice.error);
+            }
             return NextResponse.json({ success: false });
         }
 
@@ -97,7 +126,10 @@ export async function POST(req: Request) {
             });
         }
 
-        if (sent.error) return fail('could not send the forward', sent.error);
+        if (sent.error) {
+            await alertIfBlocked(resend, sent.error);
+            return fail('could not send the forward', sent.error);
+        }
         return NextResponse.json({ success: true });
     } catch (error) {
         return fail('unexpected error', error);
