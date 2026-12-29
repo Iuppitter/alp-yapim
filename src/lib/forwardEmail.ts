@@ -168,7 +168,10 @@ export function buildReply(reply: Email, original: Original, relay: string): Cre
     const to = original.reply_to?.length ? original.reply_to : [original.from];
     // The quoted text contains the internal address, show the customer's own instead.
     const customer = to[0].match(/<([^>]+)>/)?.[1] ?? to[0];
-    const pattern = new RegExp(relay.replace(/[.+]/g, '\\$&'), 'gi');
+    // Gmail turns only the part after the last "=" of a form address into a link, so allow for that tag.
+    const escaped = relay.replace(/[.+]/g, '\\$&');
+    const linked = escaped.replace(/^(.*=)(.*)$/, '$1<a [^>]*>$2</a>');
+    const pattern = new RegExp(`${linked}|${escaped}`, 'gi');
     const clean = (body?: string) => body?.replace(pattern, () => customer);
     const html = clean(reply.html);
     const messageId = original.message_id;
