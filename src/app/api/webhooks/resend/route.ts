@@ -1,73 +1,73 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
+import { buildForward, parseRawEmail } from '@/lib/forwardEmail';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+// Large attachments are downloaded and re-uploaded here.
+export const maxDuration = 60;
+
 const FORWARD_TO = process.env.FORWARDING_EMAIL || 'muratcan.akyol739@gmail.com';
 
+// A non-2xx response makes Resend retry the event later.
+function fail(step: string, error: unknown) {
+    console.error(`[mail forward] ${step}`, error);
+    return NextResponse.json({ error: step }, { status: 500 });
+}
+
 export async function POST(req: Request) {
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const payload = await req.text();
+    const secret = process.env.RESEND_WEBHOOK_SECRET;
+
+    let event: { type?: string; data?: { email_id?: string } };
     try {
-        const body = await req.json();
+        event = secret
+            ? (resend.webhooks.verify({
+                  payload,
+                  headers: {
+                      id: req.headers.get('svix-id') ?? '',
+                      timestamp: req.headers.get('svix-timestamp') ?? '',
+                      signature: req.headers.get('svix-signature') ?? '',
+                  },
+                  webhookSecret: secret,
+              }) as typeof event)
+            : JSON.parse(payload);
+    } catch {
+        return NextResponse.json({ error: 'Invalid webhook' }, { status: 400 });
+    }
 
-        // Resend Inbound Webhook: body.type = "email.received", body.data = metadata only
-        const eventData = body.data || body;
+    // Forwarding also emits events (email.sent, ...); reacting to those would loop.
+    const emailId = event?.type === 'email.received' ? event.data?.email_id : undefined;
+    if (!emailId) return NextResponse.json({ ignored: true });
 
-        const from = eventData.from || 'Bilinmiyor';
-        const to = eventData.to || eventData.received_for || 'Bilinmiyor';
-        const subject = eventData.subject || 'Konu Belirtilmemiş';
-        const emailId = eventData.email_id;
+    try {
+        const received = await resend.emails.receiving.get(emailId);
+        if (received.error) return fail('could not read the received email', received.error);
 
-        let text = '';
-        let html = '';
+        const rawUrl = received.data.raw?.download_url;
+        if (!rawUrl) return fail('raw email is not available', emailId);
 
-        // Resend webhook DOES NOT include email body.
-        // We MUST fetch it via the Receiving API using email_id.
-        if (emailId) {
-            try {
-                const response = await fetch(`https://api.resend.com/emails/receiving/${emailId}`, {
-                    method: 'GET',
-                    headers: {
-                        'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
-                        'Content-Type': 'application/json',
-                    },
-                });
+        const raw = await fetch(rawUrl);
+        if (!raw.ok) return fail('could not download the raw email', raw.status);
 
-                if (response.ok) {
-                    const emailData = await response.json();
-                    text = emailData.text || '';
-                    html = emailData.html || '';
-                }
-            } catch (fetchErr) {
-                // API fetch failed, continue with empty body
-            }
-        }
+        const email = await parseRawEmail(await raw.arrayBuffer());
 
-        // Forward the email to the personal inbox
-        const { data, error } = await resend.emails.send({
-            from: 'Sistem Yönlendirici <info@alp-yapim.com>',
-            to: [FORWARD_TO],
-            subject: `[YÖNLENDİRİLEN] ${subject}`,
-            html: `
-                <div style="font-family: sans-serif; max-width: 600px; padding: 20px; text-align: left;">
-                    <p style="font-size: 14px; color: #555; padding-bottom: 20px; border-bottom: 1px solid #ddd;">
-                        <strong>Bu mesaj info@alp-yapim.com adresinize geldi ve otomatik yönlendirildi.</strong><br/><br/>
-                        <strong>Asıl Gönderen:</strong> ${from}<br/>
-                        <strong>Kime Atıldı:</strong> ${Array.isArray(to) ? to.join(', ') : to}<br/>
-                        <strong>Konu:</strong> ${subject}
-                    </p>
-                    <div style="padding-top: 20px;">
-                        ${html ? html : text ? `<p style="white-space: pre-wrap;">${text}</p>` : `<p style="color: #999; font-style: italic;">E-posta gövdesi okunamadı.</p>`}
-                    </div>
-                </div>
-            `,
+        // The idempotency key stops webhook retries from delivering the same email twice.
+        let sent = await resend.emails.send(buildForward(email, FORWARD_TO), {
+            idempotencyKey: `forward/${emailId}`,
         });
 
-        if (error) {
-            return NextResponse.json({ error }, { status: 500 });
+        // Rejected as invalid (too large, blocked file type): retrying can't help, so send a link instead.
+        const status = sent.error?.statusCode ?? 0;
+        if (email.attachments.length > 0 && [400, 413, 422].includes(status)) {
+            console.error('[mail forward] sending without attachments', sent.error);
+            sent = await resend.emails.send(buildForward(email, FORWARD_TO, rawUrl), {
+                idempotencyKey: `forward-link/${emailId}`,
+            });
         }
 
-        return NextResponse.json({ success: true, data }, { status: 200 });
-
-    } catch (err) {
-        return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 });
+        if (sent.error) return fail('could not send the forward', sent.error);
+        return NextResponse.json({ success: true });
+    } catch (error) {
+        return fail('unexpected error', error);
     }
 }
