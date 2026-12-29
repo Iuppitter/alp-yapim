@@ -6,6 +6,7 @@ import { urlFor } from "@/lib/sanity";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProjectGallery } from "@/components/ProjectGallery";
+import { QuoteLink } from "@/components/QuoteLink";
 import { getVideoEmbedUrl } from "@/lib/videoEmbed";
 import type { Metadata } from "next";
 
@@ -36,19 +37,6 @@ interface Partner {
     title: string;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     logo?: any;
-}
-
-// Ana sayfadaki formu, konusu bu projeyle dolu olarak açar.
-function QuoteLink({ project }: { project: string }) {
-    return (
-        <a
-            href={`/?proje=${encodeURIComponent(project)}#iletisim`}
-            className="group inline-flex items-center justify-center gap-3 w-full md:w-auto flex-shrink-0 bg-foreground text-background px-8 py-4 text-xs md:text-sm font-semibold tracking-[0.15em] uppercase"
-        >
-            Teklif Al
-            <span aria-hidden="true" className="group-hover:translate-x-1.5 transition-transform duration-300 ease-out">&rarr;</span>
-        </a>
-    );
 }
 
 function buildDescription(project: { title: string; description?: string; gallery?: unknown[] }) {
@@ -113,12 +101,12 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
     const videoSrc = getVideoEmbedUrl(project.videoUrl);
 
     return (
-        <main className="min-h-screen flex flex-col pt-32">
+        <main className="min-h-screen flex flex-col pt-20 md:pt-32">
             <Header />
 
-            <div className="flex-1 w-full px-2 py-12">
+            <div className="flex-1 w-full px-2 pt-6 pb-12 md:pt-12">
                 <div className="mb-12">
-                    <Link href="/#projeler" className="text-[10px] md:text-xs font-semibold uppercase tracking-widest text-muted hover:text-foreground mb-8 inline-block border-b border-transparent hover:border-foreground transition-all duration-300">
+                    <Link href="/#projeler" className="text-[10px] md:text-xs font-semibold uppercase tracking-widest text-muted hover:text-foreground mb-5 md:mb-8 inline-block border-b border-transparent hover:border-foreground transition-all duration-300">
                         &larr; PORTFOLYOYA GERİ DÖN
                     </Link>
 
@@ -151,7 +139,7 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
                                 </div>
                             ))}
                         </dl>
-                        <QuoteLink project={project.title} />
+                        <QuoteLink project={project.title} className="w-full md:w-auto flex-shrink-0" />
                     </div>
                 </div>
 
@@ -179,7 +167,7 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
                     <br />
                     düşünüyorsunuz?
                 </h2>
-                <QuoteLink project={project.title} />
+                <QuoteLink project={project.title} className="w-full md:w-auto flex-shrink-0" />
             </section>
 
             {next && (
