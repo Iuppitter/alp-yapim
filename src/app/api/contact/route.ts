@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
+import { SYSTEM_SENDER } from '@/lib/forwardEmail';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 const FORWARD_TO = process.env.FORWARDING_EMAIL || 'muratcan.akyol739@gmail.com';
@@ -14,7 +15,7 @@ export async function POST(req: Request) {
         }
 
         const { data, error } = await resend.emails.send({
-            from: 'Web İletişim Formu <info@alp-yapim.com>',
+            from: `Web İletişim Formu <${SYSTEM_SENDER}>`,
             to: [FORWARD_TO],
             replyTo: email, // Bu sayede gmail'de 'Yanıtla'ya basılınca direkt müşteriye yazar
             subject: `Siteden Yeni Mesaj: ${subject || 'Konu Belirtilmemiş'}`,
