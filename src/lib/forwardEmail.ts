@@ -1,5 +1,5 @@
 import { isUtf8 } from 'node:buffer';
-import PostalMime, { type Address, type Attachment, type Email } from 'postal-mime';
+import PostalMime, { addressParser, type Address, type Attachment, type Email } from 'postal-mime';
 import type { CreateEmailOptions } from 'resend';
 
 const DOMAIN = 'alp-yapim.com';
@@ -153,16 +153,33 @@ function parseTarget(recipient: string): ReplyTarget | undefined {
 
 type ReplyTarget = { address: string; emailId?: string; customer?: string };
 
-/** What this email answers (a forward or a form message), if the owner really sent it. */
-export function ownerReplyTarget(email: Email, recipients: string[], owner: string): ReplyTarget | undefined {
-    const target = recipients.map(parseTarget).find(Boolean);
-    const sender = mailboxes(email.from ? [email.from] : undefined)[0]?.address?.toLowerCase();
+/**
+ * What this email answers (a forward or a form message), if the owner really sent it.
+ * Reply addresses can be guessed, so this check alone stops strangers from sending as info@.
+ */
+export function ownerReplyTarget(email: Email, owner: string): ReplyTarget | undefined {
+    // Repeated headers could make the mail server and this parser look at different addresses.
+    const count = (key: string) => email.headers.filter((header) => header.key === key).length;
+    if (count('from') !== 1 || count('to') !== 1) return undefined;
+
+    // Only To, which the sender's mail server signs. The delivery address isn't signed, so an old
+    // email from the owner could be sent again to any reply address.
+    const target = mailboxes(email.to).map((m) => parseTarget(m.address ?? '')).find(Boolean);
+    // email.from holds only the first address, so read the header itself.
+    const senders = mailboxes(addressParser(email.headers.find((header) => header.key === 'from')?.value ?? ''));
+    const sender = senders.length === 1 ? senders[0].address?.toLowerCase() : undefined;
     if (!target || !sender || ![owner.toLowerCase(), PUBLIC_ADDRESS].includes(sender)) return undefined;
 
-    // From can be forged. The first result is the one our own mail server added.
+    // From can be forged. The first result is the one our own mail server added. It quotes text the
+    // sender chose, so a second "dmarc=" means someone is trying to fake a pass.
     const verdict = email.headers.find((header) => header.key === 'authentication-results')?.value ?? '';
-    const [server, ...checks] = verdict.replace(/\([^)]*\)/g, '').split(';').map((part) => part.trim());
-    return server === 'amazonses.com' && checks.some((check) => check.startsWith('dmarc=pass')) ? target : undefined;
+    const results = [...verdict.matchAll(/dmarc=(\w*)(?:\s+header\.from=([\w.-]+))?/gi)];
+    const passed =
+        /^\s*amazonses\.com\s*;/i.test(verdict) &&
+        results.length === 1 &&
+        results[0][1].toLowerCase() === 'pass' &&
+        results[0][2]?.toLowerCase() === sender.split('@')[1];
+    return passed ? target : undefined;
 }
 
 type Original = { from: string; reply_to?: string[] | null; message_id?: string };
