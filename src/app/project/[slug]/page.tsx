@@ -1,4 +1,4 @@
-import { client, getImageSize, HOME_PROJECTS_QUERY, PARTNERS_QUERY } from "@/lib/sanity";
+import { client, getImageSize, PARTNERS_QUERY } from "@/lib/sanity";
 import { findPartnerByName } from "@/lib/partnerMatch";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -25,13 +25,6 @@ const PROJECT_DETAIL_QUERY = `*[_type == "project" && slug.current == $slug][0] 
     date,
     videoUrl
 }`;
-
-interface ProjectSummary {
-    title: string;
-    slug: string;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    coverImage?: any;
-}
 
 interface Partner {
     title: string;
@@ -75,19 +68,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ProjectDetail({ params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params;
-    const [project, projects, partners] = await Promise.all([
+    const [project, partners] = await Promise.all([
         client.fetch(PROJECT_DETAIL_QUERY, { slug }),
-        client.fetch<ProjectSummary[]>(HOME_PROJECTS_QUERY),
         client.fetch<Partner[]>(PARTNERS_QUERY),
     ]);
 
     if (!project) notFound();
 
     const partner: Partner | undefined = project.partner ?? findPartnerByName(project.title, partners);
-
-    // Ana sayfadaki sırayla bir sonraki proje; sondan sonra başa döner.
-    const index = projects.findIndex((p) => p.slug === slug);
-    const next = index >= 0 && projects.length > 1 ? projects[(index + 1) % projects.length] : null;
 
     // Sanity'de doldurulmamış bilgiler gösterilmez.
     const facts = [
@@ -169,32 +157,6 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
                 </h2>
                 <QuoteLink project={project.title} className="w-full md:w-auto flex-shrink-0" />
             </section>
-
-            {next && (
-                <Link href={`/project/${next.slug}`} className="group flex items-center justify-between gap-6 px-2 py-10 md:py-14">
-                    <div className="min-w-0">
-                        <p className="text-[10px] md:text-xs font-semibold tracking-widest uppercase text-muted mb-3">
-                            Sıradaki Proje
-                        </p>
-                        <p className="font-heading text-2xl md:text-5xl uppercase break-words">
-                            {next.title} <span aria-hidden="true" className="inline-block group-hover:translate-x-3 transition-transform duration-500 ease-out">&rarr;</span>
-                        </p>
-                    </div>
-                    {next.coverImage && (
-                        <div className="w-28 md:w-60 flex-shrink-0 overflow-hidden">
-                            <img
-                                src={urlFor(next.coverImage).width(480).height(320).format("webp").url()}
-                                alt=""
-                                loading="lazy"
-                                decoding="async"
-                                width={240}
-                                height={160}
-                                className="w-full h-auto group-hover:scale-105 transition-transform duration-700 ease-out"
-                            />
-                        </div>
-                    )}
-                </Link>
-            )}
 
             <div className="mt-auto">
                 <Footer />
