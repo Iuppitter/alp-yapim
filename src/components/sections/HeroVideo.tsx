@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
+const RETRY_MS = 1000;
+
 interface HeroVideoProps {
     src: string;
     /** Videonun ilk karesi. Bilinmiyorsa video başlayana kadar koyu zemin görünür. */
@@ -24,27 +26,39 @@ export function HeroVideo({ src, firstFrame }: HeroVideoProps) {
 
         const show = () => setPlaying(true);
         const cover = () => setPlaying(false);
-        // Engellenirse örtü kalır; sonraki dokunuşta veya sekmeye dönüşte yeniden denenir.
+        // Odak veya görünürlük koşulu bilerek yok: tarayıcı izin verdiği anda oynamalı.
         const tryPlay = () => {
-            if (video.paused && !document.hidden) video.play().catch(() => {});
+            if (!video.paused) return;
+            video.muted = true;
+            video.play().catch(() => {});
         };
 
         video.addEventListener("playing", show);
         video.addEventListener("pause", cover);
+        video.addEventListener("canplay", tryPlay);
         document.addEventListener("visibilitychange", tryPlay);
         document.addEventListener("touchend", tryPlay, { passive: true });
         document.addEventListener("click", tryPlay);
+        window.addEventListener("focus", tryPlay);
+        window.addEventListener("pageshow", tryPlay);
+        // Tarayıcı oynatmayı reddederse veya sonradan duraklatırsa haber veren bir
+        // "artık oynatabilirsin" olayı yok; bu yüzden durduğu sürece yeniden denenir.
+        const retry = window.setInterval(tryPlay, RETRY_MS);
 
         // Video, React hazır olmadan önce başlamışsa "playing" olayı kaçmıştır.
         if (!video.paused && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) show();
         else tryPlay();
 
         return () => {
+            window.clearInterval(retry);
             video.removeEventListener("playing", show);
             video.removeEventListener("pause", cover);
+            video.removeEventListener("canplay", tryPlay);
             document.removeEventListener("visibilitychange", tryPlay);
             document.removeEventListener("touchend", tryPlay);
             document.removeEventListener("click", tryPlay);
+            window.removeEventListener("focus", tryPlay);
+            window.removeEventListener("pageshow", tryPlay);
         };
     }, [src]);
 
