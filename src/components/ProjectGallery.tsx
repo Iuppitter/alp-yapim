@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getImageSize, urlFor } from "@/lib/sanity";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
+import { ItemBar } from "./ItemBar";
 import { QuoteLink } from "./QuoteLink";
 
 interface ProjectGalleryProps {
@@ -43,15 +44,16 @@ export function ProjectGallery({ images, title }: ProjectGalleryProps) {
                         type="button"
                         onClick={() => setSelected(i)}
                         aria-label={`${title}, fotoğraf ${i + 1}: büyüt`}
-                        className="break-inside-avoid mb-4 block w-full bg-surface border border-transparent hover:border-foreground focus-visible:border-foreground outline-none cursor-pointer transition-colors duration-150 p-2 md:p-3"
+                        className="group break-inside-avoid mb-4 block w-full cursor-pointer"
                     >
+                        <ItemBar title={title} count={i + 1} />
                         <img
                             src={photo.thumb}
                             alt={`${title} - Fotoğraf ${i + 1}`}
                             {...photo.size}
                             loading="lazy"
                             decoding="async"
-                            className="w-full h-auto block"
+                            className="w-full h-auto block bg-surface"
                         />
                     </button>
                 ))}

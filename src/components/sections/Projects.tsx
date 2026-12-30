@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import { getImageSize, urlFor } from "@/lib/sanity";
+import { ItemBar } from "@/components/ItemBar";
 
 interface Project {
     _id: string;
@@ -123,14 +124,7 @@ export function Projects({ initialProjects = [] }: { initialProjects?: Project[]
                                         className="group block relative cursor-pointer"
                                     >
                                         {/* Brutalist Info Bar (Top) */}
-                                        <div className="flex items-center justify-between py-1 px-2 border-b border-foreground bg-transparent text-foreground group-hover:bg-foreground group-hover:text-background transition-colors duration-150 font-['Helvetica','Arial',sans-serif]">
-                                            <h3 className="text-[10px] md:text-xs font-semibold uppercase truncate">
-                                                {project.title}, {project.category}
-                                            </h3>
-                                            <span className="text-[10px] md:text-xs font-semibold flex-shrink-0 ml-4">
-                                                ({project.imageCount})
-                                            </span>
-                                        </div>
+                                        <ItemBar heading title={`${project.title}, ${project.category}`} count={project.imageCount} />
 
                                         {/* Image - Natural Aspect Ratio for Masonry */}
                                         <div className="w-full bg-surface">
