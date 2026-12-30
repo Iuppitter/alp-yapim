@@ -56,7 +56,7 @@ export function Hero({ settings }: HeroProps) {
                     <div className="flex flex-wrap items-stretch gap-3">
                         <a
                             href="#iletisim"
-                            className="inline-flex items-center gap-3 text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase text-black bg-white border border-white px-6 py-3 hover:bg-white/85 transition-colors"
+                            className="inline-flex items-center gap-3 text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase text-black bg-white border border-white px-6 py-3 hover:bg-transparent hover:text-white transition-colors duration-300"
                         >
                             Teklif Al
                         </a>
